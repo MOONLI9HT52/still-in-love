@@ -1,0 +1,27 @@
+name: 배당 데이터 갱신
+on:
+  schedule:
+    - cron: '17 20 * * *' # 매일 한국시간 새벽 5시 17분
+  workflow_dispatch: # Actions 탭에서 직접 실행하는 버튼
+permissions:
+  contents: write
+concurrency: update-data
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node scripts/update-data.mjs
+      - name: 바뀐 데이터 저장
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json meta.json
+          git diff --cached --quiet && exit 0
+          git commit -m "배당 데이터 갱신 $(TZ=Asia/Seoul date +%F)"
+          git pull --rebase
+          git push

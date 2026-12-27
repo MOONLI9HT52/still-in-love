@@ -124,13 +124,43 @@ td input{width:72px;min-height:36px;padding:4px 6px;border:1px solid var(--line)
   </div>
 </div></section>
 
+<style>
+.imp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:18px}
+.imp summary{cursor:pointer;font-weight:700;min-height:28px}
+.imp ol{margin:10px 0;padding-left:22px}.imp li{margin:8px 0}
+.bm{display:inline-block;padding:10px 18px;border-radius:8px;background:var(--hot);color:#fff;font-weight:700;text-decoration:none;cursor:grab}
+.imp textarea{width:100%;min-height:72px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit;font:14px/1.4 monospace}
+.imp .more{margin:8px 8px 0 0}
+#mk .kpi span{color:var(--mute)}.imp a:not(.bm){color:inherit}
+.up{color:light-dark(#c8102e,#ff7a8a)}.down{color:light-dark(#1f5fd0,#7fb0ff)}
+#mt th[data-m].on{text-decoration:underline;text-underline-offset:4px}
+#mt td small{display:block;color:var(--mute);font-size:12px}
+</style>
 <section class="view" id="v-mine"><div class="wrap">
+  <p class="note" id="mat" role="status" style="margin:0 0 12px"></p>
+  <details class="imp" id="imp">
+    <summary>372.ro에서 내 보유현황 가져오기</summary>
+    <ol>
+      <li>이 버튼을 브라우저 <b>북마크바로 끌어다</b> 놓아요. 처음 한 번만 하면 돼요. 북마크바가 안 보이면 Ctrl+Shift+B를 눌러요.<br><a class="bm" id="bm" href="#mine" draggable="true">사암 내 주식 가져오기</a></li>
+      <li>로그인된 <a href="https://372.ro/portfolio" target="_blank">372.ro</a>를 열고, 그 화면에서 방금 만든 북마크를 눌러요.</li>
+      <li>새 탭으로 이 화면이 열리고 10초쯤 뒤에 채워져요. 새로 고치고 싶을 때마다 2번만 다시 하면 돼요.</li>
+    </ol>
+    <p class="note">읽기만 하고 주문은 하지 않아요. 가져온 내용은 이 브라우저에만 저장되고 GitHub나 다른 사람에게 가지 않아요. 가져오면 배당판의 보유 칸도 실제 주수로 바뀌어요.</p>
+    <details style="margin-top:12px"><summary>휴대폰 등 다른 기기로 옮기기</summary>
+      <p class="note">여기서 코드를 복사해 다른 기기의 이 칸에 붙여넣고 불러오기를 눌러요. 코드에 내 보유내역이 들어 있으니 남에게 보내지 마세요.</p>
+      <textarea id="code" aria-label="옮기기 코드" spellcheck="false" autocomplete="off"></textarea>
+      <button class="more" id="exp">내 코드 복사</button><button class="more" id="loadc">붙여넣은 코드 불러오기</button>
+    </details>
+  </details>
   <div class="kpis" id="mk" style="margin:0 0 16px"></div>
+  <div class="bar"><input type="search" id="mq" placeholder="내 종목 검색" aria-label="내 종목 검색">
+    <select id="mf" aria-label="내 종목 거르기"><option value="">전체</option><option value="pay">배당판에 있는 종목</option><option value="miss">기준 주수 미달</option><option value="none">배당판에 없는 종목</option></select></div>
   <div class="scroll"><table id="mt">
-    <thead><tr><th>종목</th><th>보유</th><th>기준 주수</th><th>방식</th><th>예상 일주일 배당</th><th>상태</th></tr></thead>
+    <thead><tr><th data-m="n">종목</th><th data-m="q">보유 · 평단</th><th data-m="v">평가액</th><th data-m="pl">평가 손익</th><th data-m="r7">최근 7일 받은 배당</th><th data-m="ra">누적 받은 배당</th><th data-m="e">예상 일주일 배당</th><th data-m="lack">상태</th></tr></thead>
     <tbody></tbody>
   </table></div>
-  <p class="note">배당판의 보유 칸에 적은 주수로 계산해요. 이 브라우저에만 저장돼요.</p>
+  <p class="note" id="mcnt"></p>
+  <p class="note">받은 배당은 372.ro의 실제 수령 기록이고, 예상 배당은 이 사이트의 추정치예요. 제목을 누르면 정렬돼요.</p>
   <button class="more" id="clear">보유 기록 모두 지우기</button>
 </div></section>
 
@@ -151,7 +181,8 @@ td input{width:72px;min-height:36px;padding:4px 6px;border:1px solid var(--line)
     <li>30일 합계에 크리스마스 특별배당이 들어 있어 일부 종목은 높게 나와요.</li>
     <li>최근 배당이 대주주 전용이면 기준 주수가 크게 나와요(예: 오올헤약 207주).</li>
     <li>보유일, 숏·매도 제외 조건은 반영하지 않았어요. 추정 오차는 대략 ±50%.</li>
-    <li>자동 갱신은 없어요. Claude에게 "배당판 갱신해줘"라고 하면 새로 스캔해서 바꿔요.</li>
+    <li>「내 주식」의 보유, 손익, 받은 배당은 372.ro에서 가져온 시점의 값이고, 다시 가져와야 바뀌어요.</li>
+    <li>배당 데이터는 매일 새벽에 자동으로 새로 받아와요. 맨 위의 기준 시각이 마지막으로 갱신된 때예요.</li>
   </ul>
 </div></section>
 
@@ -161,9 +192,12 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const won=n=>Math.round(n).toLocaleString('ko-KR');
 const man=n=>n>=1e8?(n/1e8).toFixed(1)+'억':n>=1e4?Math.round(n/1e4).toLocaleString('ko-KR')+'만':won(n);
-const ASOF='2026-12-28 01시';
+let ASOF='2026-12-28 01시'; // meta.json이 있으면 그 시각으로 바뀜
 let D=[],shown=60,game='',chip='',mine={};
 try{mine=JSON.parse(localStorage.getItem('saam-mine')||'{}')}catch(e){}
+let pf=null;
+try{pf=JSON.parse(localStorage.getItem('saam-pf')||'null')}catch(e){}
+const savePf=()=>{try{pf?localStorage.setItem('saam-pf',JSON.stringify(pf)):localStorage.removeItem('saam-pf')}catch(e){}};
 const save=()=>{try{localStorage.setItem('saam-mine',JSON.stringify(mine))}catch(e){}};
 const rec=a=>({n:a[0],g:a[1],p:a[2],b:a[3],cost:a[4],wk:a[5],bank:a[6],hc:a[7]||0,rc:a[8],al:a[9],mx:a[10],hd:a[11],src:a[12],dt:a[13],d30:a[14]});
 const key=r=>r.n+'|'+r.g;
@@ -188,7 +222,8 @@ function draw(){
   $('more').style.display=L.length>shown?'':'none';
   $('cnt').textContent=`${L.length}종목 중 ${Math.min(shown,L.length)}개 표시 · 은행 대비 1배 미만은 회색`;
 }
-$('tb').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const v=+e.target.value;if(v>0)mine[k]=v;else delete mine[k];save()});
+$('tb').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const v=+e.target.value;if(v>0)mine[k]=v;else delete mine[k];save();
+  if(pf){const h=pf.h.find(h=>h.k===k);if(h){if(v>0)h.q=v;else pf.h=pf.h.filter(x=>x!==h);savePf()}}});
 $('tb').tHead.addEventListener('click',e=>{const s=e.target.dataset.s;if(s){$('sort').value=s;draw()}});
 ['q','sort'].forEach(i=>$(i).addEventListener('input',()=>{shown=60;draw()}));
 $('game').addEventListener('change',e=>{game=e.target.value;shown=60;draw()});
@@ -206,15 +241,119 @@ function calc(){
 }
 ['budget','cmax','csrc','cmin'].forEach(i=>$(i).addEventListener('input',calc));
 
-function mineView(){
-  const L=D.filter(r=>mine[key(r)]).map(r=>({r,q:mine[key(r)],e:est(r,mine[key(r)])})).sort((a,b)=>b.e-a.e);
-  const tot=L.reduce((s,x)=>s+x.e,0),val=L.reduce((s,x)=>s+x.q*x.r.p,0),miss=L.filter(x=>x.q<x.r.b).length;
-  $('mk').innerHTML=[[won(tot)+'원','예상 일주일 배당'],[man(val),'적은 종목 평가액'],[L.length+'종목','입력한 종목'],[miss+'종목','기준 주수 미달']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
-  $('mt').tBodies[0].innerHTML=L.map(({r,q,e})=>`<tr><td class="name">${esc(r.n)}<small>${esc(r.g)}</small></td><td>${q}주</td><td>${r.b}주</td><td>${esc(r.al)}${r.mx?' · 상한 '+r.mx:''}</td><td class="num">${won(e)}원</td><td>${q<r.b?`<span class="tag p">${r.b-q}주 부족</span>`:'받음'}</td></tr>`).join('')||'<tr><td colspan="6">배당판의 보유 칸에 주수를 적으면 여기 모여요.</td></tr>';
+// 372.ro 화면에서 북마크로 실행되는 코드. 이 함수는 글자로 바뀌어 북마크에 들어가므로 바깥 변수를 쓰면 안 된다.
+async function grab(site){
+  if(location.hostname!=='372.ro'){alert('372.ro를 연 화면에서 눌러주세요.');return}
+  const w=open(site+'#mine','_blank');
+  if(!w){alert('새 탭이 막혔어요. 372.ro의 팝업을 허용하고 다시 눌러주세요.');return}
+  const to=new URL(site).origin,wait=t=>new Promise(r=>setTimeout(r,t));
+  const q=async(n,i)=>{
+    const r=await fetch('/api/trpc/stock.'+n+'?batch=1&input='+encodeURIComponent(JSON.stringify({0:i?{json:i}:{json:null,meta:{values:['undefined']}}})));
+    const j=await r.json(),e=j[0]&&j[0].error;
+    if(e||!j[0])throw Error((e&&e.json&&e.json.message)||'응답 오류');
+    return j[0].result.data.json;
+  };
+  let msg;
+  try{
+    const p=await q('getUserPortfolio');
+    if(!p||!Array.isArray(p.holdings))throw Error('로그인이 필요해요');
+    await wait(300);const real=await q('getMyRealizedPnl',{});
+    await wait(300);const all=await q('getMyProfitSharePayoutCharacters');
+    const since=Date.now()-7*864e5,r7=[];let c,full=false;
+    for(let n=0;n<15;n++){
+      await wait(300);
+      const L=await q('getMyProfitSharePayouts',Object.assign({limit:100,source:'all',direction:'forward'},c?{cursor:c}:{}));
+      for(const x of L)if(x.createdAtMs>=since)r7.push([x.characterId,x.amount]);
+      if(L.length<100||L[L.length-1].createdAtMs<since){full=true;break}
+      c=L[L.length-1].id;
+    }
+    msg={type:'saam-pf',data:{v:1,at:Date.now(),cash:p.cash,total:p.totalAssets,lend:p.lendingNetValue||0,real:real.total,
+      h:p.holdings.map(h=>[h.characterId,h.name,h.game,h.canonicalName,h.canonicalGame,h.quantity,+h.averagePrice,h.currentPrice]),
+      pl:(p.pledgedHoldings||[]).map(h=>[h.characterId,h.name,h.game,h.quantity,+h.avgPrice,h.currentPrice]),
+      r7,r7full:full,ra:all.map(x=>[x.characterId,x.totalAmount])}};
+  }catch(e){msg={type:'saam-pf',error:String(e.message||e)}}
+  let done=false;
+  addEventListener('message',e=>{if(e.origin===to&&e.source===w&&e.data==='saam-pf-ok')done=true});
+  for(let n=0;n<60&&!done&&!w.closed;n++){w.postMessage(msg,to);await wait(500)}
 }
-$('clear').onclick=()=>{mine={};save();mineView();draw()};
+const site=location.origin+location.pathname;
+$('bm').href='javascript:void('+encodeURIComponent(grab.toString())+')('+encodeURIComponent(JSON.stringify(site))+')';
+$('bm').addEventListener('click',e=>{e.preventDefault();$('mat').textContent='여기서 누르는 게 아니라 북마크바로 끌어다 놓는 버튼이에요.'});
 
-fetch('data.json').then(r=>r.json()).then(a=>{
+const num=x=>{x=+x;return Number.isFinite(x)?x:0};
+function takePf(d){
+  if(!d||d.v!==1||!Array.isArray(d.h)||!D.length)return false;
+  const known=new Set(D.map(key)),m=new Map(),sum=L=>{const o={};for(const [i,a] of L||[])o[i]=(o[i]||0)+num(a);return o};
+  const r7=sum(d.r7),ra=sum(d.ra);
+  for(const [id,n,g,cn,cg,q,a,p] of d.h){
+    const k=[n+'|'+g,cn+'|'+cg].find(k=>known.has(k))||n+'|'+g;
+    m.set(id,{id,n:String(n),g:String(g),k,q:num(q),a:num(a),p:num(p),pl:0});
+  }
+  for(const [id,n,g,q,a,p] of d.pl||[]){
+    const h=m.get(id);
+    if(h){h.a=(h.a*h.q+num(a)*num(q))/((h.q+num(q))||1);h.q+=num(q);h.pl=num(q)}
+    else m.set(id,{id,n:String(n),g:String(g),k:n+'|'+g,q:num(q),a:num(a),p:num(p),pl:num(q)});
+  }
+  const h=[...m.values()].filter(x=>x.q>0).map(x=>({...x,r7:r7[x.id]||0,ra:ra[x.id]||0}));
+  const tot=o=>Object.values(o).reduce((s,x)=>s+x,0);
+  pf={v:1,at:num(d.at),cash:num(d.cash),total:num(d.total),lend:num(d.lend),real:num(d.real),r7:tot(r7),r7full:d.r7full!==false,ra:tot(ra),h};
+  mine={};for(const x of h)if(known.has(x.k))mine[x.k]=x.q;
+  save();savePf();return true;
+}
+let impErr='',pending=null;
+addEventListener('message',e=>{
+  if(e.origin!=='https://372.ro'||!e.data||e.data.type!=='saam-pf')return;
+  if(e.data.error){impErr='372.ro에서 못 가져왔어요: '+e.data.error;e.source.postMessage('saam-pf-ok',e.origin);mineView();return}
+  if(!D.length){pending=e;return}
+  if(takePf(e.data.data)){impErr='';e.source.postMessage('saam-pf-ok',e.origin);$('imp').open=false;draw();mineView()}
+});
+$('exp').onclick=async()=>{
+  if(!pf){$('mat').textContent='먼저 372.ro에서 가져와야 옮길 수 있어요.';return}
+  const t=JSON.stringify({pf,mine});$('code').value=t;$('code').select();
+  try{await navigator.clipboard.writeText(t);$('mat').textContent='코드를 복사했어요. 다른 기기에 붙여넣으세요.'}catch(e){$('mat').textContent='아래 칸의 코드를 직접 복사하세요.'}
+};
+$('loadc').onclick=()=>{
+  try{
+    const o=JSON.parse($('code').value.trim());
+    if(!o||!o.pf||o.pf.v!==1||!Array.isArray(o.pf.h))throw 0;
+    const P=o.pf,F=['at','cash','total','lend','real','r7','ra'];
+    pf={v:1,r7full:P.r7full!==false,...Object.fromEntries(F.map(f=>[f,num(P[f])])),h:P.h.map(x=>({id:num(x.id),n:String(x.n),g:String(x.g),k:String(x.k),...Object.fromEntries(['q','a','p','pl','r7','ra'].map(f=>[f,num(x[f])]))}))};
+    mine={};for(const [k,v] of Object.entries(o.mine||{}))if(num(v)>0)mine[k]=num(v);
+    save();savePf();$('code').value='';$('imp').open=false;impErr='';draw();mineView();
+  }catch(e){$('mat').textContent='코드가 잘려 있거나 맞지 않아요. 처음부터 끝까지 다시 복사해주세요.'}
+};
+
+let msort='v',mdir=-1;
+function mineView(){
+  const by=new Map(D.map(r=>[key(r),r])),rows=[],seen=new Set();
+  for(const h of pf?pf.h:[]){const r=by.get(h.k);seen.add(h.k);rows.push({n:h.n,g:h.g,r,q:h.q,a:h.a,p:h.p,pg:h.pl,r7:h.r7,ra:h.ra})}
+  for(const k in mine)if(!seen.has(k)&&by.has(k)){const r=by.get(k);rows.push({n:r.n,g:r.g,r,q:mine[k],a:0,p:r.p,pg:0,r7:0,ra:0})}
+  for(const x of rows){x.v=x.q*x.p;x.pl=x.a?x.v-x.q*x.a:0;x.e=x.r?est(x.r,x.q):0;x.lack=x.r?Math.max(0,x.r.b-x.q):-1}
+  const sum=f=>rows.reduce((s,x)=>s+x[f],0),sg=n=>(n>0?'+':'')+won(n),cl=n=>n>0?'up':n<0?'down':'';
+  const cost=rows.reduce((s,x)=>s+(x.a?x.q*x.a:0),0),pl=sum('pl'),K=[];
+  if(pf){
+    K.push([won(pf.total)+'원','총 자산'],[won(pf.cash)+'원','현금']);
+    if(pf.lend)K.push([won(Math.abs(pf.lend))+'원',pf.lend<0?'갚을 대출':'예치금']);
+    K.push([won(sum('v'))+'원',`주식 평가액 · ${rows.length}종목`],[sg(pl)+'원',`평가 손익 · ${cost?(pl/cost*100).toFixed(1):0}%`,cl(pl)],[sg(pf.real)+'원','실현 손익',cl(pf.real)],
+      [won(pf.r7)+'원'+(pf.r7full?'':' 이상'),'최근 7일 실제 받은 배당'],[won(pf.ra)+'원','누적 받은 배당']);
+  }else K.push([man(sum('v')),'적은 종목 평가액'],[rows.length+'종목','입력한 종목']);
+  K.push([won(sum('e'))+'원','예상 일주일 배당'],[rows.filter(x=>x.lack>0).length+'종목','기준 주수 미달']);
+  $('mk').innerHTML=K.map(([b,t,c])=>`<div class="kpi"><b class="${c||''}" style="font-size:22px">${b}</b><span>${t}</span></div>`).join('');
+  $('mat').textContent=impErr||(pf?`372.ro에서 ${new Date(pf.at).toLocaleString('ko-KR',{dateStyle:'medium',timeStyle:'short'})}에 가져왔어요. 이 브라우저에만 저장돼 있어요.`:'아직 가져온 보유현황이 없어요.');
+  if(!pf&&!$('imp').dataset.t){$('imp').open=true;$('imp').dataset.t=1}
+  const q=$('mq').value.trim().toLowerCase(),f=$('mf').value;
+  const L=rows.filter(x=>(!q||x.n.toLowerCase().includes(q))&&(!f||(f==='pay'?x.lack>=0:f==='miss'?x.lack>0:x.lack<0)))
+    .sort((a,b)=>msort==='n'?mdir*a.n.localeCompare(b.n,'ko'):mdir*(a[msort]-b[msort]));
+  $('mt').tHead.querySelectorAll('th').forEach(t=>t.classList.toggle('on',t.dataset.m===msort));
+  $('mt').tBodies[0].innerHTML=L.map(x=>`<tr><td class="name">${esc(x.n)}<small>${esc(x.g)}</small></td><td>${won(x.q)}주<small>${x.a?won(x.a)+'원':'-'}${x.pg?` · 담보 ${won(x.pg)}주`:''}</small></td><td class="num">${won(x.v)}원</td><td class="num ${cl(x.pl)}">${x.a?`${sg(x.pl)}원<small>${(x.pl/(x.q*x.a)*100).toFixed(1)}%</small>`:'-'}</td><td class="num">${x.r7?won(x.r7)+'원':'-'}</td><td class="num">${x.ra?won(x.ra)+'원':'-'}</td><td class="num">${x.r?won(x.e)+'원':'-'}</td><td>${x.lack>0?`<span class="tag p">${won(x.lack)}주 부족</span>`:x.lack<0?'<span class="tag">배당판에 없음</span>':'기준 충족'}</td></tr>`).join('')||`<tr><td colspan="8">${rows.length?'조건에 맞는 종목이 없어요.':'위 방법으로 가져오거나, 배당판의 보유 칸에 주수를 적으면 여기 모여요.'}</td></tr>`;
+  $('mcnt').textContent=rows.length?`${rows.length}종목 중 ${L.length}개 표시`:'';
+}
+$('mt').tHead.addEventListener('click',e=>{const m=e.target.dataset.m;if(!m)return;mdir=m===msort?-mdir:m==='n'?1:-1;msort=m;mineView()});
+$('mq').addEventListener('input',mineView);$('mf').addEventListener('change',mineView);
+$('clear').onclick=()=>{if(!confirm('이 브라우저에 저장된 보유 기록을 모두 지울까요?'))return;mine={};pf=null;save();savePf();mineView();draw()};
+
+Promise.all([fetch('data.json').then(r=>r.json()),fetch('meta.json').then(r=>r.ok?r.json():null).catch(()=>null)]).then(([a,meta])=>{
+  if(meta&&meta.asof)ASOF=meta.asof;
   D=a.map(rec);
   const games=[...new Set(D.map(r=>r.g))].sort();
   $('game').innerHTML='<option value="">모든 게임</option>'+games.map(g=>`<option>${esc(g)}</option>`).join('');
@@ -224,6 +363,7 @@ fetch('data.json').then(r=>r.json()).then(a=>{
   $('asof').textContent=`${ASOF} 기준 · 최근 30일 실지급으로 추정 · 1위 ${top[0].n} ${top[0].bank.toFixed(0)}배`;
   $('kpis').innerHTML=[[D.length,'배당 중인 종목'],[good,'은행 2배 이상'],[man(wk)+'원','전체 주간 배당'],[D.filter(r=>r.cost<=100000&&r.bank>=2).length,'10만원 안쪽 2배 이상']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
   draw();view();
+  if(pending){const e=pending;pending=null;dispatchEvent(new MessageEvent('message',{data:e.data,origin:e.origin,source:e.source}))}
 }).catch(()=>{$('asof').textContent='데이터를 불러오지 못했어요.'});
 view();
 }

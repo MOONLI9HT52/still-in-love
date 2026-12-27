@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사암 배당판</title>
+<meta name="claude:search" content="사암증권 모의주식의 배당 종목을 전부 모아 은행 금리 대비 효율로 비교하는 개인용 배당판입니다. 종목을 검색하고 게임별로 거르고 정렬하며, 예산을 넣으면 효율 높은 순으로 살 종목을 골라주고, 보유 주수를 적으면 주간 예상 배당을 합산합니다. 배당 계산기, 배당 순위표, 포트폴리오 배당 추정기와 비슷합니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--soft:light-dark(#c4e3ee,#0d3242);--card:light-dark(#ffffff,#0a2b3a);--mute:light-dark(#3d5a66,#9cc0cc);--hot:#ff2e7e;--line:light-dark(#a9d3e2,#1d4a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Space Grotesk","Noto Sans KR",sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--ink);color:var(--bg);padding:28px 0 22px}
+header h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:700}
+header p{margin:0;color:light-dark(#9cc0cc,#3d5a66);font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:20px}
+.kpi{border-top:2px solid var(--hot);padding-top:8px}
+.kpi b{display:block;font:700 28px/1.1 "Space Grotesk",sans-serif}
+.kpi span{font-size:13px;color:light-dark(#9cc0cc,#3d5a66)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px}
+nav a{padding:12px 16px;min-height:44px;text-decoration:none;color:var(--mute);font-weight:500;border-bottom:3px solid transparent}
+nav a.on{color:var(--ink);border-color:var(--hot)}
+</style>
+<header>
+  <div class="wrap">
+    <h1 id="headline">사암 전종목 배당판</h1>
+    <p id="asof">불러오는 중…</p>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</header>
+<nav><div class="wrap">
+  <a href="#board" data-v="board">배당판</a>
+  <a href="#calc" data-v="calc">계산기</a>
+  <a href="#mine" data-v="mine">내 주식</a>
+  <a href="#how" data-v="how">계산 방법</a>
+</div></nav>
+
+<style>
+section.view{display:none;padding:20px 0 48px}section.view.on{display:block}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.bar input,.bar select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.bar input[type=search]{flex:1 1 220px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chips button{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);cursor:pointer;font-size:14px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+table{width:100%;border-collapse:collapse;background:var(--card);font-size:14px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:45px;background:var(--soft);font-weight:500;cursor:pointer;user-select:none;font-size:13px}
+th:first-child,td:first-child{text-align:left}
+td.name{font-weight:500;white-space:normal;min-width:120px}
+td.name small{display:block;color:var(--mute);font-weight:400;font-size:12px}
+.eff{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.eff i{display:block;height:8px;border-radius:4px;background:var(--hot);min-width:2px}
+.eff.low i{background:var(--mute)}
+td input{width:72px;min-height:36px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);text-align:right;font-size:14px}
+.tag{display:inline-block;padding:1px 7px;border-radius:5px;font-size:12px;background:var(--soft)}
+.tag.p{background:var(--hot);color:#fff}
+.more{margin-top:12px;min-height:44px;padding:8px 18px;border:1px solid var(--ink);border-radius:8px;background:transparent;cursor:pointer}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+</style>
+<section class="view" id="v-board"><div class="wrap">
+  <div class="bar">
+    <input type="search" id="q" placeholder="종목 이름 검색" aria-label="종목 검색">
+    <select id="game" aria-label="게임"></select>
+    <select id="sort" aria-label="정렬">
+      <option value="bank">은행 대비 높은 순</option>
+      <option value="wk">일주일 배당 많은 순</option>
+      <option value="cost">드는 돈 적은 순</option>
+      <option value="hc">주주 많은 순</option>
+      <option value="d30">30일 지급 많은 순</option>
+      <option value="mine">내 보유 먼저</option>
+    </select>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="scroll"><table id="tb">
+    <thead><tr><th>종목</th><th data-s="bank">은행 대비</th><th data-s="cost">기준 · 드는 돈</th><th data-s="wk">일주일 배당</th><th data-s="hc">주주</th><th>방식</th><th>최근 지급</th><th>보유</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <button class="more" id="more">더 보기</button>
+  <p class="note" id="cnt"></p>
+</div></section>
+
+<style>
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px}
+@media(max-width:760px){.calc{grid-template-columns:minmax(0,1fr)}}
+.calc label{display:block;font-weight:500;margin:12px 0 4px}
+.calc input,.calc select{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.big{font:700 40px/1.1 "Space Grotesk",sans-serif;margin:4px 0}
+.picks{list-style:none;margin:0;padding:0}
+.picks li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.picks li b{font-weight:500}.picks li small{display:block;color:var(--mute);font-size:12px}
+</style>
+<section class="view" id="v-calc"><div class="wrap calc">
+  <div>
+    <label for="budget">쓸 돈 (원)</label>
+    <input id="budget" type="number" inputmode="numeric" min="0" step="10000" value="1000000">
+    <label for="cmax">한 종목에 최대 (원)</label>
+    <input id="cmax" type="number" inputmode="numeric" min="0" step="10000" value="300000">
+    <label for="csrc">배당 재원</label>
+    <select id="csrc"><option value="">전체</option><option value="개인">개인 배당 종목만</option><option value="공동기금">공동기금만</option></select>
+    <label for="cmin">주주 수 최소</label>
+    <input id="cmin" type="number" inputmode="numeric" min="0" value="20">
+    <p class="note">기준 주수 단위로, 은행 대비가 높은 종목부터 예산이 찰 때까지 담아요. 이미 보유 칸에 적은 종목은 건너뛰어요.</p>
+  </div>
+  <div>
+    <div>예상 일주일 배당</div>
+    <div class="big num" id="ctotal">0원</div>
+    <div class="note" id="csum"></div>
+    <ul class="picks" id="picks"></ul>
+  </div>
+</div></section>
+
+<section class="view" id="v-mine"><div class="wrap">
+  <div class="kpis" id="mk" style="margin:0 0 16px"></div>
+  <div class="scroll"><table id="mt">
+    <thead><tr><th>종목</th><th>보유</th><th>기준 주수</th><th>방식</th><th>예상 일주일 배당</th><th>상태</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p class="note">배당판의 보유 칸에 적은 주수로 계산해요. 이 브라우저에만 저장돼요.</p>
+  <button class="more" id="clear">보유 기록 모두 지우기</button>
+</div></section>
+
+<style>
+.how{max-width:720px}.how h2{font-size:24px;margin:20px 0 8px}.how li{margin:6px 0}
+</style>
+<section class="view" id="v-how"><div class="wrap how">
+  <h2>숫자는 이렇게 나왔어요</h2>
+  <ul>
+    <li><b>대상</b>: 3,533종목 중 최근 30일 배당이 100만원 이상이고 8일 안에 지급한 540종목.</li>
+    <li><b>기준 주수</b>: 가장 최근 배당의 최소 보유 주수(없으면 1주). 드는 돈 = 기준 주수 × 주가.</li>
+    <li><b>일주일 배당</b>: 최근 30일 실지급 총액의 주평균을 그 종목의 배분 규칙(균등·비례·혼합, 상한 주수)으로 기준 주수에 나눈 추정치.</li>
+    <li><b>비례 배당 보정</b>: 배당받는 주식 수를 유통주의 약 40%로 잡았어요. 라퓨타가 실제로 받은 배당 6건으로 맞춘 값이에요.</li>
+    <li><b>은행 대비</b>: (일주일 배당 ÷ 7 ÷ 드는 돈) ÷ 0.92%. 사암갤 배당 계산기와 같은 기준이에요.</li>
+  </ul>
+  <h2>믿기 전에 볼 것</h2>
+  <ul>
+    <li>30일 합계에 크리스마스 특별배당이 들어 있어 일부 종목은 높게 나와요.</li>
+    <li>최근 배당이 대주주 전용이면 기준 주수가 크게 나와요(예: 오올헤약 207주).</li>
+    <li>보유일, 숏·매도 제외 조건은 반영하지 않았어요. 추정 오차는 대략 ±50%.</li>
+    <li>자동 갱신은 없어요. Claude에게 "배당판 갱신해줘"라고 하면 새로 스캔해서 바꿔요.</li>
+  </ul>
+</div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=n=>Math.round(n).toLocaleString('ko-KR');
+const man=n=>n>=1e8?(n/1e8).toFixed(1)+'억':n>=1e4?Math.round(n/1e4).toLocaleString('ko-KR')+'만':won(n);
+const ASOF='2026-12-28 01시';
+let D=[],shown=60,game='',chip='',mine={};
+try{mine=JSON.parse(localStorage.getItem('saam-mine')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('saam-mine',JSON.stringify(mine))}catch(e){}};
+const rec=a=>({n:a[0],g:a[1],p:a[2],b:a[3],cost:a[4],wk:a[5],bank:a[6],hc:a[7]||0,rc:a[8],al:a[9],mx:a[10],hd:a[11],src:a[12],dt:a[13],d30:a[14]});
+const key=r=>r.n+'|'+r.g;
+const est=(r,q)=>{if(!q||q<r.b)return 0;if(r.al==='균등')return r.wk;const c=r.mx?Math.min(q,r.mx):q;return r.al==='비례'?r.wk/r.b*c:r.wk*(0.5+0.5*c/r.b)};
+
+function view(){const v=(location.hash||'#board').slice(1);document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));if(v==='calc')calc();if(v==='mine')mineView()}
+addEventListener('hashchange',view);
+
+function list(){
+  const q=$('q').value.trim().toLowerCase(),s=$('sort').value;
+  let L=D.filter(r=>(!game||r.g===game)&&(!q||r.n.toLowerCase().includes(q)));
+  if(chip==='2x')L=L.filter(r=>r.bank>=2);
+  if(chip==='cheap')L=L.filter(r=>r.cost<=100000);
+  if(chip==='own')L=L.filter(r=>r.src==='개인');
+  if(chip==='many')L=L.filter(r=>r.hc>=150);
+  const f={bank:r=>-r.bank,wk:r=>-r.wk,cost:r=>r.cost,hc:r=>-r.hc,d30:r=>-r.d30,mine:r=>-(mine[key(r)]||0)*1e6-r.bank}[s];
+  return L.sort((a,b)=>f(a)-f(b));
+}
+function draw(){
+  const L=list(),mx=Math.max(...L.map(r=>Math.min(r.bank,30)),1);
+  $('tb').tBodies[0].innerHTML=L.slice(0,shown).map(r=>{const k=key(r),w=Math.min(r.bank,30)/mx*80;return `<tr><td class="name">${esc(r.n)}<small>${esc(r.g)}</small></td><td><div class="eff ${r.bank<1?'low':''}"><i style="width:${w}px"></i><span class="num">${r.bank.toFixed(r.bank<10?2:1)}배</span></div></td><td>${r.b}주 · ${man(r.cost)}</td><td class="num">${won(r.wk)}</td><td>${r.hc||'-'}</td><td><span class="tag ${r.src==='개인'?'p':''}">${esc(r.al)}·${esc(r.src)}</span></td><td>${esc(r.dt)}</td><td><input type="number" min="0" inputmode="numeric" data-k="${esc(k)}" value="${mine[k]||''}" aria-label="${esc(r.n)} 보유 주수"></td></tr>`}).join('');
+  $('more').style.display=L.length>shown?'':'none';
+  $('cnt').textContent=`${L.length}종목 중 ${Math.min(shown,L.length)}개 표시 · 은행 대비 1배 미만은 회색`;
+}
+$('tb').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const v=+e.target.value;if(v>0)mine[k]=v;else delete mine[k];save()});
+$('tb').tHead.addEventListener('click',e=>{const s=e.target.dataset.s;if(s){$('sort').value=s;draw()}});
+['q','sort'].forEach(i=>$(i).addEventListener('input',()=>{shown=60;draw()}));
+$('game').addEventListener('change',e=>{game=e.target.value;shown=60;draw()});
+$('more').onclick=()=>{shown+=100;draw()};
+$('chips').addEventListener('click',e=>{const c=e.target.dataset.c;if(c===undefined)return;chip=chip===c?'':c;$('chips').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.c===chip));shown=60;draw()});
+
+function calc(){
+  let left=+$('budget').value||0;const cap=+$('cmax').value||Infinity,src=$('csrc').value,minh=+$('cmin').value||0;
+  const L=D.filter(r=>r.bank>0&&(!src||r.src===src)&&r.hc>=minh&&!mine[key(r)]&&r.cost<=cap).sort((a,b)=>b.bank-a.bank);
+  const picks=[];let tot=0,spent=0;
+  for(const r of L){if(r.cost>left)continue;picks.push(r);left-=r.cost;spent+=r.cost;tot+=r.wk;if(picks.length>=40)break}
+  $('ctotal').textContent=won(tot)+'원';
+  $('csum').textContent=`${picks.length}종목 · ${won(spent)}원 사용 · 은행 대비 평균 ${spent?((tot/7/spent*100)/0.92).toFixed(1):0}배`;
+  $('picks').innerHTML=picks.map(r=>`<li><div><b>${esc(r.n)}</b><small>${esc(r.g)} · ${r.b}주 · ${esc(r.al)}</small></div><span>${won(r.cost)}원</span><span class="num">${r.bank.toFixed(1)}배</span></li>`).join('')||'<li>조건에 맞는 종목이 없어요.</li>';
+}
+['budget','cmax','csrc','cmin'].forEach(i=>$(i).addEventListener('input',calc));
+
+function mineView(){
+  const L=D.filter(r=>mine[key(r)]).map(r=>({r,q:mine[key(r)],e:est(r,mine[key(r)])})).sort((a,b)=>b.e-a.e);
+  const tot=L.reduce((s,x)=>s+x.e,0),val=L.reduce((s,x)=>s+x.q*x.r.p,0),miss=L.filter(x=>x.q<x.r.b).length;
+  $('mk').innerHTML=[[won(tot)+'원','예상 일주일 배당'],[man(val),'적은 종목 평가액'],[L.length+'종목','입력한 종목'],[miss+'종목','기준 주수 미달']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
+  $('mt').tBodies[0].innerHTML=L.map(({r,q,e})=>`<tr><td class="name">${esc(r.n)}<small>${esc(r.g)}</small></td><td>${q}주</td><td>${r.b}주</td><td>${esc(r.al)}${r.mx?' · 상한 '+r.mx:''}</td><td class="num">${won(e)}원</td><td>${q<r.b?`<span class="tag p">${r.b-q}주 부족</span>`:'받음'}</td></tr>`).join('')||'<tr><td colspan="6">배당판의 보유 칸에 주수를 적으면 여기 모여요.</td></tr>';
+}
+$('clear').onclick=()=>{mine={};save();mineView();draw()};
+
+fetch('data.json').then(r=>r.json()).then(a=>{
+  D=a.map(rec);
+  const games=[...new Set(D.map(r=>r.g))].sort();
+  $('game').innerHTML='<option value="">모든 게임</option>'+games.map(g=>`<option>${esc(g)}</option>`).join('');
+  $('chips').innerHTML=[['2x','은행 2배 이상'],['cheap','10만원 이하로 시작'],['own','개인 배당'],['many','주주 150명+']].map(([c,t])=>`<button data-c="${c}">${t}</button>`).join('');
+  const top=[...D].sort((a,b)=>b.bank-a.bank),good=D.filter(r=>r.bank>=2).length,wk=D.reduce((s,r)=>s+r.d30,0)*7/30;
+  $('headline').textContent=`${D.length}종목 중 ${good}종목이 은행 이자의 2배 넘게 줘요`;
+  $('asof').textContent=`${ASOF} 기준 · 최근 30일 실지급으로 추정 · 1위 ${top[0].n} ${top[0].bank.toFixed(0)}배`;
+  $('kpis').innerHTML=[[D.length,'배당 중인 종목'],[good,'은행 2배 이상'],[man(wk)+'원','전체 주간 배당'],[D.filter(r=>r.cost<=100000&&r.bank>=2).length,'10만원 안쪽 2배 이상']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
+  draw();view();
+}).catch(()=>{$('asof').textContent='데이터를 불러오지 못했어요.'});
+view();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#q,#sort,#game,#budget,#cmax,#csrc,#cmin').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

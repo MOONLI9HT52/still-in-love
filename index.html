@@ -172,7 +172,7 @@ td input{width:72px;min-height:36px;padding:4px 6px;border:1px solid var(--line)
   <ul>
     <li><b>대상</b>: 3,533종목 중 최근 30일 배당이 100만원 이상이고 8일 안에 지급한 540종목.</li>
     <li><b>기준 주수</b>: 가장 최근 배당의 최소 보유 주수(없으면 1주). 드는 돈 = 기준 주수 × 주가.</li>
-    <li><b>일주일 배당</b>: 최근 30일 실지급 총액의 주평균을 그 종목의 배분 규칙(균등·비례·혼합, 상한 주수)으로 기준 주수에 나눈 추정치.</li>
+    <li><b>일주일 배당</b>: 최근 30일 실지급 총액의 주평균을 그 종목의 배분 규칙(균등·비례·혼합, 상한 주수, 최근 5번 지급액 기준)으로 기준 주수에 나눈 추정치.</li>
     <li><b>비례 배당 보정</b>: 배당받는 주식 수를 유통주의 약 40%로 잡았어요. 라퓨타가 실제로 받은 배당 6건으로 맞춘 값이에요.</li>
     <li><b>은행 대비</b>: (일주일 배당 ÷ 7 ÷ 드는 돈) ÷ 0.92%. 사암갤 배당 계산기와 같은 기준이에요.</li>
   </ul>
@@ -199,9 +199,9 @@ let pf=null;
 try{pf=JSON.parse(localStorage.getItem('saam-pf')||'null')}catch(e){}
 const savePf=()=>{try{pf?localStorage.setItem('saam-pf',JSON.stringify(pf)):localStorage.removeItem('saam-pf')}catch(e){}};
 const save=()=>{try{localStorage.setItem('saam-mine',JSON.stringify(mine))}catch(e){}};
-const rec=a=>({n:a[0],g:a[1],p:a[2],b:a[3],cost:a[4],wk:a[5],bank:a[6],hc:a[7]||0,rc:a[8],al:a[9],mx:a[10],hd:a[11],src:a[12],dt:a[13],d30:a[14]});
+const rec=a=>({n:a[0],g:a[1],p:a[2],b:a[3],cost:a[4],wk:a[5],bank:a[6],hc:a[7]||0,rc:a[8],al:a[9],mx:a[10],hd:a[11],src:a[12],dt:a[13],d30:a[14],eq:a[15]});
 const key=r=>r.n+'|'+r.g;
-const est=(r,q)=>{if(!q||q<r.b)return 0;if(r.al==='균등')return r.wk;const c=r.mx?Math.min(q,r.mx):q;return r.al==='비례'?r.wk/r.b*c:r.wk*(0.5+0.5*c/r.b)};
+const est=(r,q)=>{if(!q||q<r.b)return 0;if(r.al==='균등')return r.wk;const c=r.mx?Math.min(q,r.mx):q;if(r.eq!=null)return r.eq+(r.wk-r.eq)/(r.mx?Math.min(r.b,r.mx):r.b)*c;return r.al==='비례'?r.wk/r.b*c:r.wk*(0.5+0.5*c/r.b)};
 
 function view(){const v=(location.hash||'#board').slice(1);document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));if(v==='calc')calc();if(v==='mine')mineView()}
 addEventListener('hashchange',view);

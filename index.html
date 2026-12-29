@@ -74,6 +74,11 @@ td input{width:72px;min-height:36px;padding:4px 6px;border:1px solid var(--line)
 .nm{display:inline;padding:0;border:0;background:none;font:inherit;font-weight:500;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
 td.name .tag{margin:3px 4px 0 0}
 .tag.day{background:light-dark(#c9f0d8,#134a33)}
+.tag.split{background:light-dark(#dcd6ff,#352a70)}
+.mood{display:inline-block;padding:3px 8px;border:0;border-radius:6px;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;background:var(--soft);color:inherit}
+button.mood{min-height:32px;cursor:pointer}
+.mood.good{background:light-dark(#ffd9de,#5a1622);color:light-dark(#a30d25,#ffb3bd)}.mood.bad{background:light-dark(#d6e4ff,#142f63);color:light-dark(#1748a8,#a9c8ff)}
+.why p{display:flex;gap:10px;margin:8px 0}.why i{font-style:normal}.why i.good{color:light-dark(#c8102e,#ff7a8a)}.why i.bad{color:light-dark(#1f5fd0,#7fb0ff)}
 .tag.warn{background:light-dark(#ffe7b8,#4d3a08)}
 .bar label{display:flex;align-items:center;gap:6px;font-size:14px}.bar label input{width:84px}
 #dlg{width:min(680px,calc(100vw - 24px));max-height:min(88vh,900px);padding:0;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
@@ -95,13 +100,15 @@ td.name .tag{margin:3px 4px 0 0}
       <option value="cost">드는 돈 적은 순</option>
       <option value="hc">주주 많은 순</option>
       <option value="d30">30일 지급 많은 순</option>
+      <option value="mood">호재 먼저</option>
+      <option value="cap">시총 큰 순</option>
       <option value="mine">내 보유 먼저</option>
     </select>
-    <label>은행 하루 금리(%)<input id="rate" type="number" inputmode="decimal" min="0.01" step="0.01"></label>
+    <label>은행 하루 금리(%)<input id="rate" type="number" inputmode="decimal" min="0.01" step="0.01"><small id="rn" style="color:var(--mute)"></small></label>
   </div>
   <div class="chips" id="chips"></div>
   <div class="scroll"><table id="tb">
-    <thead><tr><th>종목</th><th data-s="bank">은행 대비</th><th data-s="cost">기준 · 드는 돈</th><th data-s="wk">일주일 배당</th><th data-s="hc">주주</th><th>방식</th><th>최근 지급</th><th>보유</th></tr></thead>
+    <thead><tr><th>종목</th><th data-s="bank">은행 대비</th><th data-s="mood">호재·악재</th><th data-s="cost">기준 · 드는 돈</th><th data-s="wk">일주일 배당</th><th data-s="cap">시총</th><th data-s="hc">주주</th><th>방식</th><th>최근 지급</th><th>보유</th></tr></thead>
     <tbody></tbody>
   </table></div>
   <button class="more" id="more">더 보기</button>
@@ -188,22 +195,25 @@ td.name .tag{margin:3px 4px 0 0}
   <ul>
     <li><b>대상</b>: <span id="hc">3,533</span>종목 중 최근 30일 배당이 100만원 이상이고 8일 안에 지급한 <span id="hn"></span>종목.</li>
     <li><b>일주일 배당</b>: 최근 30일에 나온 배당을 한 번씩 따로 보고, 그 주수로 받을 수 있던 것만 더해서 일주일 평균을 냈어요.</li>
-    <li><b>기준 주수</b>: 최근 2주 안에 배당이 나온 최소 주수 가운데 돈 대비 배당이 가장 좋은 주수예요. 3,000만원이 넘는 주수는 보지 않아요.</li>
+    <li><b>기준 주수</b>: 최근 2주 안에 배당이 나온 최소 주수 가운데 돈 대비 배당이 가장 좋은 주수예요. 지금 기금 배당을 못 받는 적은 주수는 고르지 않아요. 3,000만원이 넘는 주수는 보지 않아요.</li>
     <li><b>균등과 비례</b>: 균등은 실제로 한 사람이 받은 돈 그대로예요. 비례는 주주들이 몇 주씩 갖고 있는지 어림해서 나눠요.</li>
-    <li><b>은행 대비</b>: (일주일 배당 ÷ 7 ÷ 드는 돈) ÷ 은행 하루 금리. 기본은 <span id="hr">0.8</span>%이고, 금리가 바뀌면 배당판 위쪽 칸에서 고치면 돼요.</li>
+    <li><b>은행 대비</b>: (일주일 배당 ÷ 7 ÷ 드는 돈) ÷ 은행 하루 금리. 지금 <span id="hr">0.89</span>%이고 하루에 한 번 자동으로 새로 읽어와요. 배당판 위쪽 칸에서 직접 고칠 수도 있는데, 자동 금리가 바뀌면 다시 자동 값으로 돌아가요.</li>
     <li><b>크리스마스 특별배당</b>: 한 번뿐인 돈이라 뺐어요. 매주 나오던 배당이 커진 거면 평소 금액만 넣었어요.</li>
     <li><b>한 번뿐인 큰 배당</b>: 개인이 준 돈이 그 종목의 다른 배당보다 5배 넘게 크면 뺐어요. 자세히 보기에 ⚡로 표시돼요.</li>
   </ul>
   <h2>표시는 이런 뜻이에요</h2>
   <ul>
+    <li><b>호재·악재</b>: 최근 7일과 그 전 7일의 배당, 최소 주수, 주주 수를 견줘서 전보다 좋아졌는지 본 거예요. 누르면 이유가 나와요. 주가 전망이 아니에요.</li>
+    <li><b>시총</b>: 주가 × 시장에 풀린 주식 수.</li>
+    <li><b>액면분할</b>: 최근 30일 안에 주식을 나눈 종목이에요. 주수만 늘고 가진 값은 그대로예요.</li>
     <li><b>매일 배당</b>: 최근 7일 가운데 6일 이상 나왔어요.</li>
     <li><b>하루에 몰림, 딱 한 번</b>: 다음에도 그만큼 나온다고 보기 어려워요.</li>
-    <li><b>개인 돈</b>: 회장이나 대주주가 자기 돈으로 줘요. 언제든 멈출 수 있어요.</li>
+    <li><b>개인 돈</b>: 회장이나 대주주가 자기 돈으로 줘요. 투표로 기금에서 나간 배당은 공동기금으로 쳐요. 언제든 멈출 수 있어요.</li>
     <li><b>요즘 줄어드는 중</b>: 최근 2주 배당이 30일 평균의 절반도 안 돼요.</li>
   </ul>
   <h2>믿기 전에 볼 것</h2>
   <ul>
-    <li>지난 배당으로 본 값이라 앞으로도 똑같이 나온다는 뜻은 아니에요. 총회나 공지로 바뀐 조건은 모를 수 있어요.</li>
+    <li>지난 배당으로 본 값이라 앞으로도 똑같이 나온다는 뜻은 아니에요. 총회나 공지로 바뀐 조건은 모를 수 있어요. 바뀐 조건으로 배당이 한 번 나가면 그다음 갱신부터 반영돼요.</li>
     <li>숏, 신용, 매도 제한과 보유일은 금액에 반영하지 않았어요. 자세히 보기에서 확인하세요.</li>
     <li>「내 주식」의 보유, 손익, 받은 배당은 372.ro에서 가져온 시점의 값이고, 다시 가져와야 바뀌어요.</li>
     <li>배당 데이터는 매일 새벽에 자동으로 새로 받아와요. 맨 위의 기준 시각이 마지막으로 갱신된 때예요.</li>
@@ -224,14 +234,17 @@ try{pf=JSON.parse(localStorage.getItem('saam-pf')||'null')}catch(e){}
 const savePf=()=>{try{pf?localStorage.setItem('saam-pf',JSON.stringify(pf)):localStorage.removeItem('saam-pf')}catch(e){}};
 const save=()=>{try{localStorage.setItem('saam-mine',JSON.stringify(mine))}catch(e){}};
 const rec=a=>({n:a[0],g:a[1],p:a[2],b:a[3],cost:a[4],wk:a[5],bank:a[6],hc:a[7]||0,rc:a[8],al:a[9],mx:a[10],hd:a[11],src:a[12],dt:a[13],d30:a[14],eq:a[15],id:a[16],T:a[17]||[],F:a[18]||{},R:a[19]||[]});
-let BANK=0.8,bankBase=0.8;try{BANK=+localStorage.getItem('saam-rate')||0}catch(e){}
+let BANK=0.89,bankBase=0.89;
+// 직접 적은 금리는 자동 금리가 바뀌면 버린다. 안 그러면 예전에 적은 값이 계속 남는다.
+const myRate=()=>{try{const o=JSON.parse(localStorage.getItem('saam-rate2')||'null');if(o&&o.base===bankBase&&o.v>0)return o.v;localStorage.removeItem('saam-rate2');localStorage.removeItem('saam-rate')}catch(e){}return 0};
+const rateNote=()=>{$('rn').textContent=BANK===bankBase?'자동':`직접 적음, 자동은 ${bankBase}`};
 const rate=(wk,cost)=>cost>0?wk/7/cost*100/BANK:0;
 const key=r=>r.n+'|'+r.g;
 // q주를 갖고 있을 때 일주일에 받을 돈. 배당 조건(T)마다 최소 주수를 넘긴 것만 더한다.
 // T 한 줄: [최소주수, 상한주수, 균등 몫, 비례 1주당, 비례 최대, 횟수, 개인 돈, 보유일, 마지막 날]
 const part=(t,q)=>t[0]>q?0:t[2]+Math.min(t[3]*(t[1]?Math.min(q,t[1]):q),t[4]);
-const est=(r,q)=>r.T.reduce((s,t)=>s+part(t,q),0);
-const low=r=>r.T.length?Math.min(...r.T.map(t=>t[0])):r.b; // 배당을 하나라도 받는 데 필요한 주수
+const est=(r,q)=>q<(r.F.line||1)?0:r.T.reduce((s,t)=>s+part(t,q),0); // 지금 조건(line)보다 적으면 앞으로는 못 받는다고 본다
+const low=r=>Math.max(r.F.line||1,r.T.length?Math.min(...r.T.map(t=>t[0])):r.b); // 배당을 하나라도 받는 데 필요한 주수
 // 주의 표시: [목록에 보이는 짧은 글, 자세히 보기의 설명]. 앞에 있을수록 중요하다
 function warns(r){
   const f=r.F,W=[];
@@ -255,15 +268,29 @@ function list(){
   if(chip==='cheap')L=L.filter(r=>r.cost<=100000);
   if(chip==='own')L=L.filter(r=>r.src==='개인');
   if(chip==='many')L=L.filter(r=>r.hc>=150);
+  if(chip==='good')L=L.filter(r=>r.F.mood?.v===1);
+  if(chip==='bad')L=L.filter(r=>r.F.mood?.v===-1);
   if(chip==='daily')L=L.filter(r=>r.F.day);
   if(chip==='safe')L=L.filter(r=>!risky(r));
-  const f={bank:r=>-r.bank,wk:r=>-r.wk,cost:r=>r.cost,hc:r=>-r.hc,d30:r=>-r.d30,mine:r=>-(mine[key(r)]||0)*1e6-r.bank}[s];
+  const f={bank:r=>-r.bank,wk:r=>-r.wk,cost:r=>r.cost,hc:r=>-r.hc,d30:r=>-r.d30,cap:r=>-(r.F.cap||0),mood:r=>({1:0,2:1,0:2,'-1':3})[r.F.mood?.v??0]*1e6-r.bank,mine:r=>-(mine[key(r)]||0)*1e6-r.bank}[s];
   return L.sort((a,b)=>f(a)-f(b));
 }
-const tags=r=>{const W=warns(r).filter(w=>!w[0].includes('개인 돈'));return (r.F.day?`<span class="tag day">매일 배당${r.F.day>1?` ${r.F.day}주부터`:''}</span>`:'')+(W.length?`<span class="tag warn">${esc(W[0][0])}${W.length>1?` 외 ${W.length-1}`:''}</span>`:'')};
+const MOOD={1:['good','▲ 호재'],'-1':['bad','▼ 악재'],2:['mix','◆ 엇갈림']};
+const moodTag=r=>{const m=MOOD[r.F.mood?.v];return m?`<button class="mood ${m[0]}" data-open="${esc(key(r))}" aria-label="${esc(r.n)} ${m[1].slice(2)}, 이유 보기">${m[1]}</button>`:'-'};
+const pct=(a,b)=>(b>=a?'+':'')+Math.round((b/a-1)*100)+'%';
+const WHY={
+  pay:(r,a,b)=>[b>a?'최근 배당이 늘었어요':'최근 배당이 줄었어요',`${won(r.b)}주 기준으로 그 전 7일 약 ${won(a)}원, 최근 7일 약 ${won(b)}원 (${pct(a,b)})`],
+  stop:(r,n)=>[`${n}일째 배당이 없어요`,`${won(r.b)}주로 받을 수 있는 배당이 멈춰 있어요`],
+  min:(r,a,b)=>[b>a?'배당 조건이 까다로워졌어요':'배당 조건이 쉬워졌어요',`최소 주수가 ${won(a)}주에서 ${won(b)}주로 바뀌었어요`],
+  crowd:(r,a,b,d)=>[b>a?'주주가 늘었어요':'주주가 줄었어요',`${d}일 전 ${won(a)}명, 지금 ${won(b)}명 (${pct(a,b)})`],
+  skip:()=>['배당 금액은 견주지 않았어요','최근 2주에 크리스마스 같은 특별배당이 끼어 있어서 견주면 틀리게 나와요']};
+const moodBox=r=>{const m=r.F.mood,w=(m?.w||[]).filter(x=>WHY[x[1]]);if(!w.length)return'';
+  return `<h3>전보다 좋아졌을까 ${MOOD[m.v]?`<span class="mood ${MOOD[m.v][0]}">${MOOD[m.v][1]}</span>`:''}</h3><div class="why">${w.map(([d,k,...v])=>{const[a,b]=WHY[k](r,...v);return `<p><i class="${d>0?'good':d<0?'bad':''}" aria-hidden="true">${d>0?'▲':d<0?'▼':'·'}</i><span><b>${a}</b><br>${b}</span></p>`}).join('')}</div><p class="note">배당이 전보다 좋아졌는지만 본 거예요. 주가가 오르거나 내린다는 뜻이 아니에요.</p>`};
+const splitTag=r=>r.F.split?`<span class="tag split">액면분할 ${esc(r.F.split[0].replace('-','/'))}</span>`:'';
+const tags=r=>{const W=warns(r).filter(w=>!w[0].includes('개인 돈'));return splitTag(r)+(r.F.day?`<span class="tag day">매일 배당${r.F.day>1?` ${r.F.day}주부터`:''}</span>`:'')+(W.length?`<span class="tag warn">${esc(W[0][0])}${W.length>1?` 외 ${W.length-1}`:''}</span>`:'')};
 function draw(){
   const L=list(),mx=Math.max(...L.map(r=>Math.min(r.bank,30)),1);
-  $('tb').tBodies[0].innerHTML=L.slice(0,shown).map(r=>{const k=key(r),w=Math.min(r.bank,30)/mx*80;return `<tr><td class="name"><button class="nm" data-open="${esc(k)}">${esc(r.n)}</button><small>${esc(r.g)}</small>${tags(r)}</td><td><div class="eff ${r.bank<1?'low':''}"><i style="width:${w}px"></i><span class="num">${r.bank.toFixed(r.bank<10?2:1)}배</span></div></td><td>${r.b}주 · ${man(r.cost)}</td><td class="num">${won(r.wk)}</td><td>${r.hc||'-'}</td><td><span class="tag ${r.src==='개인'?'p':''}">${esc(r.al)}·${esc(r.src)}</span></td><td>${esc(r.dt)}</td><td><input type="number" min="0" inputmode="numeric" data-k="${esc(k)}" value="${mine[k]||''}" aria-label="${esc(r.n)} 보유 주수"></td></tr>`}).join('');
+  $('tb').tBodies[0].innerHTML=L.slice(0,shown).map(r=>{const k=key(r),w=Math.min(r.bank,30)/mx*80;return `<tr><td class="name"><button class="nm" data-open="${esc(k)}">${esc(r.n)}</button><small>${esc(r.g)}</small>${tags(r)}</td><td><div class="eff ${r.bank<1?'low':''}"><i style="width:${w}px"></i><span class="num">${r.bank.toFixed(r.bank<10?2:1)}배</span></div></td><td>${moodTag(r)}</td><td>${won(r.b)}주 · ${man(r.cost)}</td><td class="num">${won(r.wk)}</td><td>${r.F.cap?man(r.F.cap):'-'}</td><td>${r.hc||'-'}</td><td><span class="tag ${r.src==='개인'?'p':''}">${esc(r.al)}·${esc(r.src)}</span></td><td>${esc(r.dt)}</td><td><input type="number" min="0" inputmode="numeric" data-k="${esc(k)}" value="${mine[k]||''}" aria-label="${esc(r.n)} 보유 주수"></td></tr>`}).join('');
   $('more').style.display=L.length>shown?'':'none';
   $('cnt').textContent=`${L.length}종목 중 ${Math.min(shown,L.length)}개 표시 · 은행 대비 1배 미만은 회색 · 이름을 누르면 자세히 보여요`;
 }
@@ -279,17 +306,19 @@ function detail(r){
   const W=warns(r),f=r.F,have=mine[key(r)]||0,times=x=>x.toFixed(x<10?2:1)+'배',cond=(f.cond||[]).map(c=>typeof c==='number'?`최근에 ${c}% 넘게 판 사람`:c==='숏'?'숏을 친 사람':'신용(2배 롱)으로 산 사람');
   const how=t=>t[2]&&t[3]?'균등+비례':t[3]?'비례':'균등';
   $('dn').textContent=r.n;$('dg').textContent=r.g;
-  $('dbd').innerHTML=`<div class="kpis">${[[times(r.bank),'은행 대비'],[won(r.wk)+'원',`${r.b}주로 일주일 배당`],[won(r.cost)+'원',`${r.b}주 사는 돈`],[won(r.p)+'원','주가'],[r.hc?won(r.hc)+'명':'-','주주']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('')}</div>
-    <p>${f.day?`<span class="tag day">매일 배당</span> ${f.day}주 이상이면 거의 매일 받아요. `:''}${f.n?`${r.b}주로 30일 동안 ${f.n}번 받을 수 있었어요.`:''}</p>
+  $('dbd').innerHTML=`<div class="kpis">${[[times(r.bank),'은행 대비'],[won(r.wk)+'원',`${r.b}주로 일주일 배당`],[won(r.cost)+'원',`${r.b}주 사는 돈`],[won(r.p)+'원','주가'],[r.hc?won(r.hc)+'명':'-','주주'],[f.cap?man(f.cap)+'원':'-','시총']].map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('')}</div>
+    <p>${f.day?`<span class="tag day">매일 배당</span> ${f.day}주 이상이면 거의 매일 받아요. `:''}${f.n?`${r.b}주로 30일 동안 ${f.n}번 받을 수 있었어요. `:''}${f.line>1?`지금 기금 배당은 <b>${won(f.line)}주</b>부터예요.`:''}</p>
+    ${moodBox(r)}
     ${W.length?`<ul>${W.map(w=>`<li>${esc(w[1])}</li>`).join('')}</ul>`:''}
     <h3>몇 주면 얼마 받을까</h3>
     <div class="bar"><label>주수<input id="dq" type="number" min="0" inputmode="numeric" value="${have||r.b}"></label></div><p id="dr" role="status" style="margin:0"></p>
     <h3>배당 조건별로 보기</h3>
     <div class="scroll"><table><thead><tr><th>최소 주수</th><th>방식</th><th>재원</th><th>30일 횟수</th><th>최소만 가지면 일주일</th><th>보유일</th><th>마지막</th></tr></thead><tbody>${r.T.map(t=>`<tr><td>${won(t[0])}주${t[1]?` (${won(t[1])}주까지)`:''}</td><td>${how(t)}</td><td>${t[6]?'개인':'공동기금'}</td><td>${t[5]}번</td><td class="num">${won(part(t,t[0]))}원</td><td>${t[7]?t[7]+'일':'-'}</td><td>${esc(t[8].replace('-','/'))}</td></tr>`).join('')||'<tr><td colspan="7">계산에 넣은 배당이 없어요.</td></tr>'}</tbody></table></div>
+    ${f.split?`<p class="note">${esc(f.split[0].replace('-','/'))}에 액면분할로 1주가 ${f.split[1]}주로 나뉘었어요. 그 전 배당의 최소 주수는 지금 주수로 바꿔서 보여줘요.</p>`:''}
     <h3>최근 배당 기록</h3>
     <div class="scroll"><table><thead><tr><th>날짜</th><th>나간 돈</th><th>받은 사람</th><th>최소 주수</th><th>방식</th><th>재원</th></tr></thead><tbody>${r.R.map(x=>`<tr><td>${esc(x[0].replace('-','/'))}${x[7]===1?' 🎄':x[7]===2?' ⚡':''}</td><td class="num">${won(x[6])}원</td><td>${won(x[5])}명</td><td>${won(x[3])}주${x[4]?` (${won(x[4])}주까지)`:''}</td><td>${x[2]<5?'균등':x[2]>95?'비례':`비례 ${x[2]}%`}</td><td>${x[1]?'개인':'공동기금'}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">${f.xmas?`🎄 크리스마스 특별배당 ${man(f.xmas)}원은 계산에서 뺐어요. `:''}${f.once?`⚡ 한 번만 크게 나온 개인 배당 ${man(f.once)}원도 뺐어요. `:''}1만원 미만 배당은 기록에서 뺐어요. ${cond.length?`이 사람은 못 받는 배당이 있어요: ${cond.join(', ')}. `:''}${f.avg?'비례 배당은 지금 주수가 아니라 평균 보유로 셀 때가 있어서, 갓 샀다면 덜 받아요. ':''}비례로 받는 돈은 어림이에요.</p>`;
-  const show=()=>{const q=Math.floor(+$('dq').value)||0,v=est(r,q),m=low(r);$('dr').innerHTML=q<1?'주수를 적어 보세요.':v>0?`일주일에 약 <b>${won(v)}원</b>, 은행 대비 <b>${times(rate(v,q*r.p))}</b> (${won(q*r.p)}원)`:`${won(q)}주로는 받을 배당이 없어요. ${won(m)}주부터 받아요.`};
+  const show=()=>{const q=Math.floor(+$('dq').value)||0,v=est(r,q),m=low(r);$('dr').innerHTML=q<1?'주수를 적어 보세요.':v>0?`일주일에 약 <b>${won(v)}원</b>, 은행 대비 <b>${times(rate(v,q*r.p))}</b> (${won(q*r.p)}원)`:`지금 조건으로는 ${won(q)}주로 받을 배당이 없어요. ${won(m)}주부터 받아요.`};
   $('dq').addEventListener('input',show);show();$('dlg').showModal();$('dbd').scrollTop=0;
 }
 $('tb').tHead.addEventListener('click',e=>{const s=e.target.dataset.s;if(s){$('sort').value=s;draw()}});
@@ -427,16 +456,16 @@ function top1(){
   $('asof').textContent=`${ASOF} 기준 · 최근 30일 배당을 한 번씩 따로 계산 · 주의 표시 없는 1위 ${top[0].n} ${top[0].bank.toFixed(0)}배`;
   $('kpis').innerHTML=[[D.length,'배당 중인 종목'],[good,'은행 2배 이상'],[man(wk)+'원','전체 주간 배당'],[D.filter(r=>r.cost<=100000&&r.bank>=2).length,'10만원 안쪽 2배 이상']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
 }
-$('rate').addEventListener('input',e=>{const v=+e.target.value;BANK=v>0?v:bankBase;try{v>0&&v!==bankBase?localStorage.setItem('saam-rate',v):localStorage.removeItem('saam-rate')}catch(e){}reRate();top1();draw()});
+$('rate').addEventListener('input',e=>{const v=+e.target.value;BANK=v>0?v:bankBase;try{v>0&&v!==bankBase?localStorage.setItem('saam-rate2',JSON.stringify({v,base:bankBase})):localStorage.removeItem('saam-rate2')}catch(e){}rateNote();reRate();top1();draw()});
 
 Promise.all([fetch('data.json').then(r=>r.json()),fetch('meta.json').then(r=>r.ok?r.json():null).catch(()=>null)]).then(([a,meta])=>{
   if(meta&&meta.asof)ASOF=meta.asof;
-  bankBase=meta?.bank||0.8;if(!(BANK>0))BANK=bankBase;
+  bankBase=meta?.bank||0.89;BANK=myRate()||bankBase;
   D=a.map(rec);reRate();
   const games=[...new Set(D.map(r=>r.g))].sort();
   $('game').innerHTML='<option value="">모든 게임</option>'+games.map(g=>`<option>${esc(g)}</option>`).join('');
-  $('chips').innerHTML=[['2x','은행 2배 이상'],['daily','매일 배당'],['safe','주의 표시 없음'],['cheap','10만원 이하로 시작'],['own','개인 배당'],['many','주주 150명+']].map(([c,t])=>`<button data-c="${c}">${t}</button>`).join('');
-  $('rate').value=BANK;$('hr').textContent=bankBase;$('hc').textContent=(meta?.scanned||3533).toLocaleString('ko-KR');$('hn').textContent=D.length;
+  $('chips').innerHTML=[['2x','은행 2배 이상'],['good','▲ 호재'],['bad','▼ 악재'],['daily','매일 배당'],['safe','주의 표시 없음'],['cheap','10만원 이하로 시작'],['own','개인 배당'],['many','주주 150명+']].map(([c,t])=>`<button data-c="${c}">${t}</button>`).join('');
+  $('rate').value=BANK;rateNote();$('hr').textContent=bankBase;$('hc').textContent=(meta?.scanned||3533).toLocaleString('ko-KR');$('hn').textContent=D.length;
   top1();
   draw();view();
   if(pending){const e=pending;pending=null;dispatchEvent(new MessageEvent('message',{data:e.data,origin:e.origin,source:e.source}))}

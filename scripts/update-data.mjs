@@ -73,7 +73,7 @@ const mmdd = t => kst(t).slice(5, 10);
 const dayNo = t => Math.floor((t + 9 * 3600000) / DAY);
 
 // 372.ro 배당 기록 → 계산하기 쉬운 모양. net은 실제로 나간 돈, use는 계산에 넣을 돈
-export function readRounds(list, split) {
+export function readRounds(list, split, plans = []) {
   const [cutAt, times] = split ?? [0, 1];
   const R = list.filter(x => x.status === 'done' && x.executedAt && Number(x.paid) > 0 && x.recipientCount > 0).map(x => {
     const t = paidAt(x.executedAt), k = t < cutAt ? times : 1;
@@ -98,7 +98,7 @@ export function readRounds(list, split) {
   // 기금 배당의 조건이 바뀌었으면(예: 1주부터 → 5주부터) 지난주 것도 지금 조건으로 본다. 일주일 간격으로 이어지는 배당끼리 견준다.
   R.forEach((r, i) => {
     if (r.own || r.top) return;
-    const next = R.slice(0, i).filter(x => !x.own && !x.top && Math.abs(x.t - r.t - 7 * DAY) < 1.2 * DAY && Math.abs(x.pro - r.pro) < 0.3);
+    const next = [...plans, ...R.slice(0, i)].filter(x => !x.own && !x.top && Math.abs(x.t - r.t - 7 * DAY) < 1.2 * DAY && Math.abs(x.pro - r.pro) < 0.3);
     if (!next.length || next.some(x => (x.was ?? x.min) === r.min)) { const same = next.find(x => x.was === r.min); if (same) { r.was = r.min; r.min = same.min; r.cap = same.cap; } return; }
     const to = next.sort((a, b) => Math.abs(a.min - r.min) - Math.abs(b.min - r.min))[0];
     to.from = r.min;
@@ -146,16 +146,43 @@ export function weekly(tiers, q) {
   return { wk: equal + prorata, equal, prorata, own, times };
 }
 
-// 지금 기금 배당을 받는 데 필요한 주수. 이보다 적으면 앞으로 나올 배당은 못 받는다고 본다.
-// 최근 14일 기금 배당과, 매주 같은 요일에 꼬박꼬박 나온 개인 배당 가운데 가장 낮은 최소 주수. 기금 배당이 없었으면 1.
-export function lineOf(R, daily, now) {
-  const live = R.filter(r => !r.top && r.net >= 10000 && now - r.t <= 14 * DAY), fund = live.filter(r => !r.own);
-  const weekly = live.filter(r => r.own && !r.xmas && R.some(x => x.own && !x.xmas && x.min === r.min && x.net >= 10000 && Math.abs(Math.abs(x.t - r.t) - 7 * DAY) < 0.5 * DAY && Math.abs(Math.log(x.net / r.net)) < 0.5));
-  // 다른 기금 배당은 매주 이어지는데 혼자 한 번 나온 것은 지금 조건으로 치지 않는다.
-  const alone = r => !R.some(x => x !== r && !x.own && Math.abs(x.pro - r.pro) < 0.3 && Math.abs(Math.abs(x.t - r.t) - 7 * DAY) < 1.2 * DAY);
-  const steady = fund.filter(r => !alone(r)); if (steady.length >= 3) fund.splice(0, fund.length, ...steady);
-  const line = fund.length ? Math.min(...[...fund, ...weekly].map(r => r.min)) : 1;
-  return daily ? Math.min(line, daily) : line; // 매일 나오는 배당이 있으면 그 주수로도 받는다
+// 아직 안 나간 기금 배당: 주주 투표 중이거나 통과돼서 지급을 기다리는 것. 다음 배당의 조건을 미리 알 수 있다.
+export function readPlans(votes, now, list = []) {
+  // 혼합 배당은 투표에 비례 비율이 안 적혀 있어서, 최소 주수가 같은 지난 기금 배당의 비율을 쓴다.
+  const mixed = min => { const H = list.filter(x => x.allocation === 'hybrid' && (x.userId === 0 || x.fundingId)); return ((H.find(x => (x.minShares || 0) === (min || 0)) ?? H[0])?.perShareBp ?? 10000) / 10000; };
+  return votes.filter(v => !v.shareId && !v.topHolderPct && (v.status === 'voting' ? v.voteDeadlineMs > now - DAY / 4 : v.status === 'passed' && v.payoutAtMs > now)).map(v => ({
+    plan: true, own: false, top: 0, t: v.payoutAtMs || v.voteDeadlineMs, pro: v.allocation === 'equal' ? 0 : v.allocation === 'pro_rata' ? 1 : mixed(v.minShares),
+    min: Math.max(1, Number(v.minShares) || 0), cap: Number(v.maxCountedShares) || 0, hold: Number(v.minHoldDays) || 0 }));
+}
+
+// 지금 배당컷: 요즘 실제로 배당을 뿌리는 조건들. 다음 배당(투표 중·지급 예정)이 있으면 지난주 같은 배당 대신 그 조건을 쓴다.
+// 개인 돈은 매일 나오거나 매주 같은 요일에 꼬박꼬박 나온 것만 친다.
+export function currentCuts(R, plans, dailyMin, now) {
+  const near = (a, b, days, gap) => Math.abs(Math.abs(a.t - b.t) - days * DAY) < gap * DAY, alike = (a, b) => Math.abs(a.pro - b.pro) < 0.3;
+  // 크리스마스에 나온 기금 배당은 전에도 같은 조건으로 나온 적이 있을 때만 친다.
+  const usual = r => !r.xmas || !r.own && R.some(x => !x.own && !x.xmas && x.min === r.min && alike(x, r) && r.t - x.t > DAY && r.t - x.t < 21 * DAY);
+  const paid = R.filter(r => !r.top && usual(r) && r.net >= 10000), fund = paid.filter(r => !r.own && now - r.t <= 14 * DAY);
+  // 매주 비슷한 금액으로 나오는 개인 배당은 최소 주수가 바뀌었어도 가장 최근 조건을 지금 조건으로 본다.
+  let gifts = paid.filter(r => r.own && now - r.t <= 7.6 * DAY && ((dailyMin && r.min === dailyMin)
+    || paid.some(x => x.own && x.t < r.t && alike(x, r) && near(x, r, 7, 0.7) && Math.abs(Math.log(x.net / r.net)) < 0.5)));
+  gifts = gifts.filter(r => !gifts.some(x => x.t > r.t && x.min !== r.min && alike(x, r) && near(x, r, 7, 0.7)));
+  let live = fund.filter(r => now - r.t <= 7.6 * DAY);
+  if (!live.length && !plans.length && !gifts.length && fund.length) live = fund.filter(r => dayNo(r.t) === dayNo(fund[0].t));
+  // 일주일 뒤의 같은 배당이 이미 나왔거나 예정돼 있으면 그쪽 조건이 지금 조건이다.
+  live = live.filter(r => ![...plans, ...live].some(x => x !== r && x.t > r.t && alike(x, r) && near(x, r, 7, 1.2)));
+  // 매주 이어지는 다른 배당보다 낮은 주수로 혼자 한 번 나온 것은 지금 조건으로 치지 않는다.
+  const steady = [...plans, ...gifts, ...live.filter(r => R.some(x => x !== r && !x.own && alike(x, r) && near(x, r, 7, 1.2)))];
+  if (steady.length >= 2) { const floor = Math.min(...steady.map(r => r.min)); live = live.filter(r => steady.includes(r) || r.min >= floor); }
+  // 기금 배당도 규칙적인 개인 배당도 없으면 가장 최근에 나온 날의 조건을 보여준다.
+  if (!plans.length && !live.length && !gifts.length && paid.length) live = paid.filter(r => dayNo(r.t) === dayNo(paid[0].t));
+  // 그래도 없으면 크리스마스 배당이라도 가장 최근 것을 보여준다.
+  if (!plans.length && !live.length && !gifts.length) { const L = R.filter(r => !r.top && r.net >= 10000).sort((a, b) => b.t - a.t); live = L.filter(r => dayNo(r.t) === dayNo(L[0].t)); }
+  const m = new Map();
+  for (const r of [...plans, ...live, ...gifts].sort((a, b) => b.t - a.t)) {
+    const k = `${r.min}|${r.cap}|${r.pro < 0.05 ? 0 : r.pro > 0.95 ? 1 : 2}|${r.own}`;
+    if (!m.has(k)) m.set(k, [r.min, r.cap, r.pro < 0.05 ? 0 : r.pro > 0.95 ? 1 : 2, r.own ? 1 : 0, r.plan ? 1 : 0, mmdd(r.t), r.hold]);
+  }
+  return [...m.values()].sort((a, b) => a[0] - b[0] || a[2] - b[2]).slice(0, 8);
 }
 
 // 호재·악재: 배당 주는 모습이 전보다 좋아졌는지. [방향(1 좋음, -1 나쁨, 0 참고), 무게, 이름, 값들]. 주가 전망이 아니다.
@@ -173,10 +200,10 @@ export function moodOf({ R, got, q, cost, wk, last, change, log, holders, today 
   return { v: up && down ? 2 : S >= 1 ? 1 : S <= -1 ? -1 : 0, w: O.map(([d, , ...x]) => [d, ...x]) }; // v: 1 호재, -1 악재, 2 엇갈림
 }
 
-export function buildRow(c, info, list, holders, now, { split = null, bank = BANK_DEFAULT, log = [] } = {}) {
+export function buildRow(c, info, list, holders, now, { split = null, bank = BANK_DEFAULT, log = [], votes = [] } = {}) {
   split ??= SPLITS[c.id] ?? null;
   const price = Number(info.currentPrice), float = Number(info.floatShares);
-  const all = readRounds(list, split);
+  const plans = readPlans(votes, now, list), all = readRounds(list, split, plans);
   const R = all.filter(r => now - r.t <= 30 * DAY), last = R[0];
   // 배당을 시작한 지 얼마 안 된 종목은 그 기간으로 나눈다(적어도 일주일).
   const days = Math.min(30, Math.max(7, (now - all[all.length - 1].t) / DAY));
@@ -186,9 +213,9 @@ export function buildRow(c, info, list, holders, now, { split = null, bank = BAN
   const T = makeTiers(R, float, days), tiers = T.map(x => x.row);
   const week = R.filter(r => !r.top && now - r.t < 7 * DAY);
   const daily = [...new Set(week.map(r => r.min))].sort((a, b) => a - b).find(m => new Set(week.filter(r => r.min <= m).map(r => dayNo(r.t))).size >= 6) ?? 0;
-  const line = lineOf(R, daily, now), change = R.filter(r => r.from && now - r.t < 8 * DAY).map(r => [r.from, r.min])[0];
-  // 기준 주수: 최근 14일 안에 나온 배당의 최소 주수 가운데 돈 대비 가장 좋은 것. 10% 넘게 좋아질 때만 더 많은 주수를 고른다. 지금 기금 배당 조건(line)보다 적은 주수는 고르지 않는다.
-  const live = [...new Set(R.filter(r => !r.top && r.min >= line && now - r.t <= 14 * DAY).map(r => r.min))].sort((a, b) => a - b);
+  const cuts = currentCuts(R, plans, daily, now), line = cuts.length ? cuts[0][0] : 1, change = [...plans, ...R].filter(r => r.from && now - r.t < 8 * DAY).map(r => [r.from, r.min])[0];
+  // 기준 주수: 지금 배당컷 가운데 돈 대비 가장 좋은 것. 10% 넘게 좋아질 때만 더 많은 주수를 고른다. 배당컷을 모르면 최근 14일 배당의 최소 주수에서 고른다.
+  const live = [...new Set(cuts.length ? cuts.map(x => x[0]) : R.filter(r => !r.top && now - r.t <= 14 * DAY).map(r => r.min))].sort((a, b) => a - b);
   let q = 0, best = 0;
   for (const m of live) {
     const rate = weekly(tiers, m).wk / m;
@@ -213,7 +240,8 @@ export function buildRow(c, info, list, holders, now, { split = null, bank = BAN
     once: R.reduce((a, r) => a + (r.once ? r.net : 0), 0), // 계산에서 뺀, 딱 한 번 크게 나온 개인 돈
     cond: [mine.some(r => r.noShort) && '숏', mine.some(r => r.noLong) && '신용', Math.min(...mine.filter(r => r.sold).map(r => r.sold), 999)].filter(x => x && x !== 999),
     avg: mine.some(r => r.avg && r.pro) ? 1 : 0, // 비례 몫을 평균 보유로 세는 배당이 있음
-    line, // 지금 기금 배당을 받는 데 필요한 주수
+    line, // 지금 배당을 하나라도 받는 데 필요한 주수(배당컷 가운데 가장 낮은 것)
+    cuts, // 지금 배당컷 [최소주수, 상한, 0 균등·1 비례·2 혼합, 개인 돈이면 1, 아직 안 나간 다음 배당이면 1, 날짜, 보유일]
     cap: Math.round(price * float), // 시가총액(시장에 풀린 주식)
     split: split && now - split[0] < 30 * DAY ? [mmdd(split[0]), split[1], split[0]] : 0, // 최근 30일 액면분할: [날짜, 몇 주로 나뉘었는지, 시각]
     mood: moodOf({ R, got, q, cost, wk: w.wk, last: mine[0] ? Math.floor((now - mine[0].t) / DAY) : -1, change, log, holders, today: dayNo(now) }),
@@ -242,6 +270,15 @@ async function main() {
   console.log(`확인할 종목 ${chars.length}개`);
   const old = await readFile(`${OUT}/data.json`, 'utf8').then(JSON.parse).catch(() => []), before = new Map(old.map(r => [r[16], r]));
   const bank = await readBank(await readFile(`${OUT}/meta.json`, 'utf8').then(x => JSON.parse(x).bank).catch(() => 0));
+  // 투표 중이거나 지급을 기다리는 배당. 목록은 투표 중인 것부터 나오므로 앞쪽 몇 장만 읽는다. 못 읽어도 지난 배당만으로 계산한다.
+  const votes = new Map();
+  try {
+    for (let page = 0, cursor; page < 5; page++) {
+      const x = await call('getProfitShareFundings', cursor ? { limit: 100, cursor } : { limit: 100 });
+      for (const v of x.rows) votes.set(v.characterId, [...votes.get(v.characterId) ?? [], v]);
+      if (!(cursor = x.nextCursor)) break;
+    }
+  } catch (e) { console.log('투표 중인 배당을 못 읽음: ' + e.message); }
   const rows = []; let errors = 0;
   for (const [i, c] of chars.entries()) {
     try {
@@ -258,7 +295,7 @@ async function main() {
             split = findSplit(d?.character?.tradingHaltUntil, d?.character?.tradingHaltReason, now) ?? split;
           }
           const h = await call('getCharacterShareholders', { characterId: c.id }).catch(() => null);
-          rows.push(buildRow(c, info, paid, h?.holderCount ?? null, now, { split, bank, log: was?.[18]?.log ?? [] }));
+          rows.push(buildRow(c, info, paid, h?.holderCount ?? null, now, { split, bank, log: was?.[18]?.log ?? [], votes: votes.get(c.id) ?? [] }));
         }
       }
     } catch (e) { errors++; console.log(`${c.name}: ${e.message}`); if (errors > 30 && errors > i * 0.2) throw new Error('연속 실패로 중단'); }
